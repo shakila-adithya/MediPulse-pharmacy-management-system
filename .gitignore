@@ -1,1 +1,29 @@
-.env.docker
+# Environment variables and secrets
+.env
+.env.*
+!.env.docker.example
+
+# Node.js dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+
+# Jenkins agent
+agent.jar
+
+# Log files
+*.log
+npm-debug.log*
+
+# Terraform local files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+
+# SSH private keys
+*.pem
+*.key
