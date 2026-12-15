@@ -21,16 +21,17 @@ pipeline {
             defaultValue: true,
             description: 'Automatically deploy MediPulse to Azure'
         )
-        booleanParam(
-            name: 'PROVISION_INFRASTRUCTURE',
-            defaultValue: false,
-            description: 'Run Terraform infrastructure provisioning'
-        )
-        booleanParam(
-            name: 'AUTO_APPROVE_TERRAFORM',
-            defaultValue: false,
-            description: 'Automatically apply Terraform plan without manual approval'
-        )
+            booleanParam(
+        name: 'PROVISION_INFRASTRUCTURE',
+        defaultValue: true,
+        description: 'Run Terraform infrastructure provisioning'
+    )
+
+    booleanParam(
+        name: 'AUTO_APPROVE_TERRAFORM',
+        defaultValue: true,
+        description: 'Automatically approve Terraform changes'
+    )
     }
 
     environment {
