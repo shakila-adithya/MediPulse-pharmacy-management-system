@@ -35,7 +35,7 @@ export default function Hero() {
               Smart Medicine and Pharmacy Availability Platform 
             </span>s
             <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight text-slate-900 leading-[1.1]">
-              Find Your Medicine with MediPulse with medicine.
+              Find Your Medicine with MediPulse with medicine.....
               <br />
               <span className="bg-gradient-to-r from-primary-600 to-teal-500 bg-clip-text text-transparent">Find Your Pharmacy.</span>
             </h1>
