@@ -35,7 +35,7 @@ pipeline {
 
     environment {
         GIT_REPO = 'https://github.com/shakila-adithya/MediPulse-pharmacy-management-system.git'
-        GIT_BRANCH = 'feature/frontend-docker'
+        GIT_BRANCH = 'main'
 
         GIT_CREDS_ID = ''
 
