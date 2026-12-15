@@ -27,3 +27,41 @@ npm-debug.log*
 # SSH private keys
 *.pem
 *.key
+
+# =========================================
+# Terraform
+# =========================================
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# =========================================
+# Credentials and secrets
+# =========================================
+.env
+.env.*
+!.env.example
+*jenkins-sp.json
+*.pem
+*.key
+*.vault.yml
+.vault_pass
+vault-password*
+id_rsa
+id_ed25519
+
+# =========================================
+# Temporary files
+# =========================================
+*~
+*.bak
+jenkins-cli.jar
