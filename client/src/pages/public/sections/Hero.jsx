@@ -33,7 +33,7 @@ export default function Hero() {
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-700 bg-primary-100 px-3 py-1.5 rounded-full mb-6">
               <Sparkles className="w-3.5 h-3.5" />
               Smart Medicine and Pharmacy Availability Platform 
-            </span>s
+            </span>
             <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight text-slate-900 leading-[1.1]">
               Find Your Medicine with MediPulse with medicine.
               <br />
