@@ -2,14 +2,10 @@ import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { LogOut, Menu, UserRound, X } from "lucide-react";
 import Logo from "./Logo";
+import NotificationBell from "./NotificationBell";
 import useAuth from "../../hooks/useAuth";
-
-const navLinks = [
-  { to: "/", label: "Home" },
-  { to: "/medicines", label: "Find Medicine" },
-  { to: "/pharmacies", label: "Pharmacies" },
-  { to: "/about", label: "About" },
-];
+import useUnreadCount from "../../hooks/useUnreadCount";
+import { linksFor } from "../../utils/roles";
 
 const navLinkClass = ({ isActive }) => `px-3.5 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${isActive ? "text-primary-700 bg-white shadow-sm ring-1 ring-slate-200/70" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"}`;
 
@@ -22,9 +18,9 @@ function WelcomeUser({ user }) {
 }
 
 function ProfileAvatar() {
-  return <span className="flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-primary-50 to-teal-50 text-primary-700 border border-primary-100 shadow-sm" aria-label="User profile">
+  return <Link to="/profile" className="flex shrink-0 items-center justify-center w-9 h-9 rounded-full bg-gradient-to-br from-primary-50 to-teal-50 text-primary-700 border border-primary-100 shadow-sm" aria-label="My profile">
     <UserRound className="w-5 h-5" aria-hidden="true" />
-  </span>;
+  </Link>;
 }
 
 function NavbarLogoutButton({ onLogout }) {
@@ -56,7 +52,7 @@ function NavbarLogoutButton({ onLogout }) {
         title="Logout"
       >
         <LogOut className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden min-[360px]:inline">Logout</span>
+        <span className="hidden sm:inline">Logout</span>
       </button>
       {logoutError && <span className="absolute right-0 top-full z-50 mt-1 whitespace-nowrap text-xs text-danger-700" role="alert">{logoutError}</span>}
     </div>
@@ -67,6 +63,8 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const { user, isAuthenticated, isLoading, logout } = useAuth();
   const navigate = useNavigate();
+  const navLinks = linksFor(user);
+  const unread = useUnreadCount(user?.id);
 
   const handleLogout = async () => {
     await logout();
@@ -78,6 +76,7 @@ export default function Navbar() {
     if (isLoading) return null;
     if (isAuthenticated) return <>
       <WelcomeUser user={user} />
+      <NotificationBell unread={unread} />
       <ProfileAvatar />
       <NavbarLogoutButton onLogout={handleLogout} />
     </>;
@@ -101,7 +100,7 @@ export default function Navbar() {
           <div className="ml-4 hidden items-center gap-2 border-l border-slate-200 pl-4 lg:flex">{renderAuthActions()}</div>
           <div className="flex lg:hidden items-center gap-2">
             {isAuthenticated && !isLoading && <>
-              <WelcomeUser user={user} />
+              <NotificationBell unread={unread} />
               <ProfileAvatar />
               <NavbarLogoutButton onLogout={handleLogout} />
             </>}

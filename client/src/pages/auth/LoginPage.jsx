@@ -4,6 +4,7 @@ import { Mail, Lock, LogIn } from "lucide-react";
 import AuthShell from "../../components/layout/AuthShell";
 import Input from "../../components/common/Input";
 import Button from "../../components/common/Button";
+import { HOME_BY_ROLE } from "../../utils/roles";
 import useAuth from "../../hooks/useAuth";
 
 const LOGIN_IMAGE = "/auth-login-pharmacist.png";
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "", remember: false });
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showReset, setShowReset] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
@@ -35,12 +37,12 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setErrors({});
     try {
-      await login({ email: form.email, password: form.password, remember: form.remember });
+      const user = await login({ email: form.email, password: form.password, remember: form.remember });
       const from = location.state?.from;
-      const destination = from ? `${from.pathname}${from.search || ""}${from.hash || ""}` : "/medicines";
+      const destination = from ? `${from.pathname}${from.search || ""}${from.hash || ""}` : HOME_BY_ROLE[user.accountType];
       navigate(destination, { replace: true });
     } catch (error) {
-      setErrors({ form: error.status === 401 ? "Invalid email or password." : "Unable to connect to MediPulse. Please try again." });
+      setErrors({ form: error.status && error.status < 500 ? error.message : "Unable to connect to MediPulse. Please try again." });
     } finally {
       setIsSubmitting(false);
     }
@@ -90,10 +92,11 @@ export default function LoginPage() {
               Remember me
             </label>
 
-            <button type="button" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+            <button type="button" onClick={() => setShowReset(true)} className="text-sm font-medium text-primary-600 hover:text-primary-700">
               Forgot password?
             </button>
           </div>
+          {showReset && <p role="status" className="rounded-lg bg-info-50 px-3 py-2 text-sm text-info-700">Ask the MediPulse administrator to reset it. They will give you a temporary password.</p>}
 
           <Button type="submit" fullWidth size="lg" icon={LogIn} isLoading={isSubmitting}>
             Login

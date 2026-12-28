@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
-import { ChevronLeft, MapPin, Phone, Clock, Star, Navigation } from "lucide-react";
+import { ChevronLeft, MapPin, Phone, Clock, Star } from "lucide-react";
 import Card from "../../components/common/Card";
 import StatusBadge from "../../components/common/StatusBadge";
-import Button from "../../components/common/Button";
+import ReserveButton from "../../components/reservation/ReserveButton";
+import PharmacyMap from "../../components/pharmacy/PharmacyMap";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
@@ -49,11 +50,7 @@ export default function PharmacyDetailsPage() {
     {
       key: "action",
       header: "Action",
-      render: () => (
-        <Button size="sm" disabled title="Reservations are coming soon">
-          Reserve
-        </Button>
-      ),
+      render: (row) => <ReserveButton medicine={row.medicine} pharmacy={pharmacy} inventory={row.inventory} size="sm" />,
     },
   ];
 
@@ -79,7 +76,7 @@ export default function PharmacyDetailsPage() {
                     {pharmacy.isOpenNow ? "Open Now" : "Closed"}
                   </span>
                   <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
-                    <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" /> {pharmacy.rating} ({pharmacy.reviewCount} reviews)
+                    <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" /> {pharmacy.reviewCount ? `${pharmacy.rating} (${pharmacy.reviewCount} reviews)` : "No reviews yet"}
                   </span>
                 </div>
               </div>
@@ -108,9 +105,7 @@ export default function PharmacyDetailsPage() {
                       </div>
                       <div className="flex justify-between items-center mt-3">
                         <span className="font-semibold text-slate-900">{formatCurrency(row.inventory.price)}</span>
-                        <Button size="sm" disabled title="Reservations are coming soon">
-                          Reserve
-                        </Button>
+                        <ReserveButton medicine={row.medicine} pharmacy={pharmacy} inventory={row.inventory} size="sm" />
                       </div>
                     </Card>
                   )} />
@@ -134,29 +129,12 @@ export default function PharmacyDetailsPage() {
               </div>
               <div className="flex items-center gap-3">
                 <MapPin className="w-4.5 h-4.5 text-slate-400 shrink-0" />
-                <span className="text-slate-600">{pharmacy.distance} km from your location</span>
+                <span className="text-slate-600">{pharmacy.distance} km away</span>
               </div>
             </div>
           </Card>
 
-          <Card padding="p-0" className="overflow-hidden">
-            <div className="relative h-48 bg-gradient-to-br from-primary-50 to-teal-50 flex items-center justify-center">
-              <div
-                className="absolute inset-0 opacity-30"
-                style={{ backgroundImage: "linear-gradient(#cbd5e1 1px, transparent 1px), linear-gradient(90deg, #cbd5e1 1px, transparent 1px)", backgroundSize: "20px 20px" }}
-                aria-hidden="true"
-              />
-              <div className="relative flex flex-col items-center">
-                <span className="w-10 h-10 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-pop animate-pulse">
-                  <Navigation className="w-5 h-5" />
-                </span>
-                <p className="text-xs text-slate-500 mt-2 font-medium">Map integration coming soon</p>
-              </div>
-            </div>
-            <div className="p-4 text-xs text-slate-400">
-              Live map view (Google Maps) will be integrated once the backend location services are connected.
-            </div>
-          </Card>
+          <PharmacyMap pharmacy={pharmacy} />
         </div>
       </div>
 

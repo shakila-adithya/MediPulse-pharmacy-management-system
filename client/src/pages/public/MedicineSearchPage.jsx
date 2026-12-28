@@ -6,6 +6,10 @@ import MedicineCard from "../../components/medicine/MedicineCard";
 import MedicineFilters from "../../components/medicine/MedicineFilters";
 import SkeletonCard from "../../components/common/SkeletonCard";
 import EmptyState from "../../components/common/EmptyState";
+import ErrorState from "../../components/common/ErrorState";
+import LocationNote from "../../components/common/LocationNote";
+import useDebounced from "../../hooks/useDebounced";
+import useLoad from "../../hooks/useLoad";
 import Pagination from "../../components/common/Pagination";
 import { medicineService, pharmacyService } from "../../services";
 
@@ -23,43 +27,33 @@ export default function MedicineSearchPage() {
   const [query, setQuery] = useState(searchParams.get("q") || "");
   const [filters, setFilters] = useState({ category: searchParams.get("category") || "", availability: "", priceRange: "", distance: "", pharmacyId: "" });
   const [sortBy, setSortBy] = useState("distance");
-  const [results, setResults] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [pharmacies, setPharmacies] = useState([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
-    medicineService.getCategories().then(setCategories);
-    pharmacyService.searchPharmacies().then(setPharmacies);
+    // The filters are optional: the search still works if these fail.
+    medicineService.getCategories().then(setCategories).catch(() => {});
+    pharmacyService.searchPharmacies().then(setPharmacies).catch(() => {});
   }, []);
 
-  const runSearch = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [minPrice, maxPrice] = filters.priceRange ? filters.priceRange.split("-").map(Number) : [undefined, undefined];
-      const data = await medicineService.searchListings({
-        query,
-        category: filters.category,
-        availability: filters.availability,
-        minPrice,
-        maxPrice,
-        maxDistance: filters.distance ? Number(filters.distance) : undefined,
-        pharmacyId: filters.pharmacyId,
-        sortBy,
-      });
-      setResults(data);
-      setPage(1);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [query, filters, sortBy]);
-
-  useEffect(() => {
-    const timerId = window.setTimeout(runSearch, 0);
-    return () => window.clearTimeout(timerId);
-  }, [runSearch]);
+  const debouncedQuery = useDebounced(query);
+  const search = useCallback(() => {
+    const [minPrice, maxPrice] = filters.priceRange ? filters.priceRange.split("-").map(Number) : [];
+    return medicineService.searchListings({
+      query: debouncedQuery,
+      category: filters.category,
+      availability: filters.availability,
+      minPrice,
+      maxPrice,
+      maxDistance: filters.distance ? Number(filters.distance) : undefined,
+      pharmacyId: filters.pharmacyId,
+      sortBy,
+    });
+  }, [debouncedQuery, filters, sortBy]);
+  const { data, error, isLoading, reload } = useLoad(search);
+  const results = useMemo(() => data || [], [data]);
 
   const paginated = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE;
@@ -68,7 +62,10 @@ export default function MedicineSearchPage() {
 
   const totalPages = Math.ceil(results.length / PAGE_SIZE) || 1;
 
-  const handleReset = () => setFilters({ category: "", availability: "", priceRange: "", distance: "", pharmacyId: "" });
+  const handleReset = () => {
+    setFilters({ category: "", availability: "", priceRange: "", distance: "", pharmacyId: "" });
+    setPage(1);
+  };
 
   return (
     <div className="bg-slate-50 min-h-screen">
@@ -78,20 +75,21 @@ export default function MedicineSearchPage() {
           <p className="text-slate-500 text-sm mb-5">Search across all partner pharmacies for real-time availability.</p>
           <SearchBar
             value={query}
-            onChange={setQuery}
-            onSubmit={runSearch}
+            onChange={(value) => { setQuery(value); setPage(1); }}
+            onSubmit={reload}
             placeholder="Search medicine by name or generic name..."
             size="lg"
           />
+          <LocationNote onChange={reload} />
         </div>
       </div>
 
       <div className="container-page py-8">
-        <div className="grid lg:grid-cols-[280px_1fr] gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)] gap-6">
           <div>
             <MedicineFilters
               filters={filters}
-              onChange={setFilters}
+              onChange={(next) => { setFilters(next); setPage(1); }}
               categories={categories}
               pharmacies={pharmacies}
               onReset={handleReset}
@@ -107,7 +105,7 @@ export default function MedicineSearchPage() {
               </p>
               <Select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e) => { setSortBy(e.target.value); setPage(1); }}
                 options={SORT_OPTIONS}
                 className="w-52"
               />
@@ -119,6 +117,8 @@ export default function MedicineSearchPage() {
                   <SkeletonCard key={i} />
                 ))}
               </div>
+            ) : error ? (
+              <ErrorState description={error} onRetry={reload} />
             ) : results.length === 0 ? (
               <EmptyState
                 title="No medicines found."

@@ -35,7 +35,7 @@ export default function PharmacyCard({ pharmacy }) {
       <div className="grid grid-cols-2 gap-3 text-xs text-slate-500 mb-4">
         <span className="flex items-center gap-1.5">
           <Star className="w-3.5 h-3.5 text-warning-500 fill-warning-500" />
-          {pharmacy.rating} ({pharmacy.reviewCount})
+          {pharmacy.reviewCount ? `${pharmacy.rating} (${pharmacy.reviewCount})` : "New"}
         </span>
         <span className="flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5" />
