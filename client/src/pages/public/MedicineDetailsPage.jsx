@@ -5,6 +5,7 @@ import { Pill, Factory, Beaker, FileText, MapPin, Clock, Building2, ChevronLeft 
 import Card from "../../components/common/Card";
 import StatusBadge from "../../components/common/StatusBadge";
 import Button from "../../components/common/Button";
+import ReserveButton from "../../components/reservation/ReserveButton";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
@@ -38,6 +39,7 @@ export default function MedicineDetailsPage() {
   if (!medicine) return null;
 
   const bestListing = medicine.listings[0];
+  const nearestInStock = medicine.listings.find((listing) => listing.inventory.status !== "out-of-stock");
   const overallStatus = medicine.listings.some((l) => l.inventory.status === "available")
     ? "available"
     : medicine.listings.some((l) => l.inventory.status === "low-stock")
@@ -116,7 +118,7 @@ export default function MedicineDetailsPage() {
                         <StatusBadge status={inventory.status} />
                       </div>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5" /> {pharmacy.address} &middot; {pharmacy.distance} km away
+                        <MapPin className="w-3.5 h-3.5" /> {pharmacy.address} &middot; {pharmacy.distance} km
                       </p>
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" /> {pharmacy.openingHours.open} - {pharmacy.openingHours.close}
@@ -131,13 +133,7 @@ export default function MedicineDetailsPage() {
                             View Pharmacy
                           </Button>
                         </Link>
-                        <Button
-                          size="sm"
-                          disabled
-                          title="Reservations are coming soon"
-                        >
-                          Reserve
-                        </Button>
+                        <ReserveButton medicine={medicine} pharmacy={pharmacy} inventory={inventory} size="sm" />
                       </div>
                     </div>
                   </Card>
@@ -153,10 +149,13 @@ export default function MedicineDetailsPage() {
             <p className="text-sm text-slate-500 mb-4">
               Reserve at the pharmacy with the best price or distance, and collect it in person.
             </p>
-            {bestListing && (
-              <Button fullWidth disabled title="Reservations are coming soon">
-                Reserve Now
-              </Button>
+            {nearestInStock ? (
+              <>
+                <p className="mb-3 text-sm text-slate-600">Nearest with stock: <strong>{nearestInStock.pharmacy.name}</strong>, {formatCurrency(nearestInStock.inventory.price)}</p>
+                <ReserveButton medicine={medicine} {...nearestInStock} fullWidth label="Reserve Now" />
+              </>
+            ) : (
+              <p className="text-sm font-medium text-slate-700">No pharmacy has stock right now. Use Notify me to hear when it returns.</p>
             )}
           </Card>
         </div>

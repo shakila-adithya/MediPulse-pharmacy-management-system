@@ -3,6 +3,7 @@ import { MapPin, Building2 } from "lucide-react";
 import Card from "../common/Card";
 import StatusBadge from "../common/StatusBadge";
 import Button from "../common/Button";
+import ReserveButton from "../reservation/ReserveButton";
 import MedicineArt from "../illustrations/MedicineArt";
 import Photo from "../common/Photo";
 import { photo, MEDICINE_PHOTOS } from "../../data/images";
@@ -10,10 +11,9 @@ import { formatCurrency } from "../../utils/formatters";
 import { medicineTint } from "../../utils/medicineArt";
 
 // listing shape: { id, name, genericName, strength, dosageForm, manufacturer, inventory, pharmacy }
-export default function MedicineCard({ listing, onReserve }) {
+export default function MedicineCard({ listing }) {
   const { inventory, pharmacy } = listing;
   const outOfStock = inventory.status === "out-of-stock";
-  const reservationUnavailable = !onReserve;
 
   return (
     <Card hoverable padding="p-0" className="flex flex-col h-full overflow-hidden">
@@ -63,19 +63,10 @@ export default function MedicineCard({ listing, onReserve }) {
         <div className="flex gap-2 pt-1">
           <Link to={`/medicines/${listing.id}`} className="flex-1">
             <Button variant="outline" size="sm" fullWidth>
-              View Details
+              Details
             </Button>
           </Link>
-          <Button
-            variant="primary"
-            size="sm"
-            className="flex-1"
-            disabled={outOfStock || reservationUnavailable}
-            title={reservationUnavailable ? "Reservations are coming soon" : undefined}
-            onClick={() => onReserve?.(listing)}
-          >
-            Reserve
-          </Button>
+          <ReserveButton medicine={listing} pharmacy={pharmacy} inventory={inventory} size="sm" className="flex-1" />
         </div>
       </div>
       </div>

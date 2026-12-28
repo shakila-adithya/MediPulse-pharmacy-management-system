@@ -3,6 +3,10 @@ import SearchBar from "../../components/common/SearchBar";
 import Select from "../../components/common/Select";
 import PharmacyCard from "../../components/pharmacy/PharmacyCard";
 import SkeletonCard from "../../components/common/SkeletonCard";
+import ErrorState from "../../components/common/ErrorState";
+import LocationNote from "../../components/common/LocationNote";
+import useDebounced from "../../hooks/useDebounced";
+import useLoad from "../../hooks/useLoad";
 import EmptyState from "../../components/common/EmptyState";
 import { pharmacyService } from "../../services";
 
@@ -18,27 +22,18 @@ export default function PharmacyListingPage() {
   const [openNow, setOpenNow] = useState(false);
   const [sortBy, setSortBy] = useState("distance");
   const [cities, setCities] = useState([]);
-  const [results, setResults] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    pharmacyService.getCities().then(setCities);
+    pharmacyService.getCities().then(setCities).catch(() => {});
   }, []);
 
-  const runSearch = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await pharmacyService.searchPharmacies({ query, city, openNow, sortBy });
-      setResults(data);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [query, city, openNow, sortBy]);
-
-  useEffect(() => {
-    const timerId = window.setTimeout(runSearch, 0);
-    return () => window.clearTimeout(timerId);
-  }, [runSearch]);
+  const debouncedQuery = useDebounced(query);
+  const search = useCallback(
+    () => pharmacyService.searchPharmacies({ query: debouncedQuery, city, openNow, sortBy }),
+    [debouncedQuery, city, openNow, sortBy],
+  );
+  const { data, error, isLoading, reload } = useLoad(search);
+  const results = data || [];
 
   return (
     <div className="bg-slate-50 min-h-screen">
@@ -46,7 +41,8 @@ export default function PharmacyListingPage() {
         <div className="container-page py-6">
           <h1 className="text-2xl font-bold text-slate-900 mb-1">Pharmacies Near You</h1>
           <p className="text-slate-500 text-sm mb-5">Browse partner pharmacies and check what they have in stock.</p>
-          <SearchBar value={query} onChange={setQuery} onSubmit={runSearch} placeholder="Search pharmacies by name or city..." size="lg" />
+          <SearchBar value={query} onChange={setQuery} onSubmit={reload} placeholder="Search pharmacies by name or city..." size="lg" />
+          <LocationNote onChange={reload} />
         </div>
       </div>
 
@@ -83,6 +79,8 @@ export default function PharmacyListingPage() {
               <SkeletonCard key={i} />
             ))}
           </div>
+        ) : error ? (
+          <ErrorState description={error} onRetry={reload} />
         ) : results.length === 0 ? (
           <EmptyState title="No pharmacies found." description="Try changing your search or filters." />
         ) : (
