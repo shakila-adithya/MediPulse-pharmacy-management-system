@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  engineType = "client"
 }
 
 datasource db {
@@ -30,6 +31,14 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     Session[]
+
+  pharmacy      Pharmacy?
+  reservations  Reservation[]
+  notifications Notification[]
+  stockAlerts   StockAlert[]
+  activities    ActivityLog[]
+
+  @@index([accountType, status])
 }
 
 model Session {
@@ -42,4 +51,159 @@ model Session {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+enum PharmacyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  READY
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum NotificationType {
+  RESERVATION
+  STOCK
+  ACCOUNT
+}
+
+/// A pharmacy is public only while it is ACTIVE and its owner (if any) is ACTIVE.
+model Pharmacy {
+  id          String         @id @default(cuid())
+  name        String
+  city        String
+  address     String
+  phone       String
+  email       String
+  lat         Float
+  lng         Float
+  rating      Float          @default(0)
+  reviewCount Int            @default(0)
+  openTime    String         @default("08:00")
+  closeTime   String         @default("20:00")
+  status      PharmacyStatus @default(ACTIVE)
+  ownerId     String?        @unique
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  owner        User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  inventory    InventoryItem[]
+  reservations Reservation[]
+
+  @@index([city])
+}
+
+model Medicine {
+  id                   String   @id @default(cuid())
+  name                 String   @unique
+  genericName          String
+  strength             String
+  dosageForm           String
+  manufacturer         String
+  category             String
+  description          String
+  requiresPrescription Boolean  @default(false)
+  image                String   @default("pill")
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  inventory    InventoryItem[]
+  reservations Reservation[]
+
+  @@index([category])
+}
+
+model InventoryItem {
+  id         String   @id @default(cuid())
+  pharmacyId String
+  medicineId String
+  stock      Int      @default(0)
+  threshold  Int      @default(10)
+  price      Decimal  @db.Decimal(10, 2)
+  expiryDate DateTime @db.Date
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  pharmacy     Pharmacy      @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  medicine     Medicine      @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  reservations Reservation[]
+  stockAlerts  StockAlert[]
+
+  @@unique([pharmacyId, medicineId])
+  @@index([medicineId])
+}
+
+/// Stock is taken from the inventory item when the reservation is created and
+/// returned if it is cancelled or expires.
+model Reservation {
+  id           String            @id @default(cuid())
+  code         String            @unique
+  customerId   String
+  pharmacyId   String
+  medicineId   String
+  inventoryId  String?
+  quantity     Int
+  unitPrice    Decimal           @db.Decimal(10, 2)
+  status       ReservationStatus @default(PENDING)
+  cancelReason String?
+  expiresAt    DateTime
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  customer  User           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  pharmacy  Pharmacy       @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  medicine  Medicine       @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  inventory InventoryItem? @relation(fields: [inventoryId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+  @@index([pharmacyId, status])
+  @@index([status, expiresAt])
+}
+
+/// A customer's "tell me when it is back" request. Deleted once it fires.
+model StockAlert {
+  id          String   @id @default(cuid())
+  userId      String
+  inventoryId String
+  createdAt   DateTime @default(now())
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inventory InventoryItem @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, inventoryId])
+  @@index([inventoryId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
 }
