@@ -1,15 +1,13 @@
 /**
  * Central API client.
  *
- * Shared client for the backend API. Medicine and pharmacy discovery remain
- * local mock services until their API phase; authentication uses this client.
+ * Shared client for the backend API. Every service module uses it.
  */
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 
-// Simulates realistic network latency for mock responses.
-export const mockDelay = (data, ms = 450) =>
-  new Promise((resolve) => setTimeout(() => resolve(data), ms));
+// Sent when the session has ended, so the app can return to the login page.
+export const SESSION_ENDED_EVENT = "medipulse:session-ended";
 
 async function request(method, path, { params, body } = {}) {
   const url = new URL(BASE_URL + path, window.location.origin);
@@ -36,6 +34,7 @@ async function request(method, path, { params, body } = {}) {
   const response = await fetch(url.toString(), requestOptions);
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
     const error = await response.json().catch(() => ({ message: response.statusText }));
     const requestError = new Error(error.message || "Request failed");
     requestError.status = response.status;

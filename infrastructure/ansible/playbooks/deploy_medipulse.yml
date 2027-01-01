@@ -1,0 +1,195 @@
+---
+- name: Deploy MediPulse application on Azure
+
+  hosts: medipulse
+  become: true
+
+  vars_files:
+    - ../vars/medipulse.vault.yml
+
+  vars:
+    medipulse_directory: /opt/medipulse
+    medipulse_image_tag: "2-67d9eeba7970"
+    release_review_approved: false
+
+  tasks:
+
+    # =========================================
+    # TASK 01 - VERIFY RELEASE APPROVAL
+    # =========================================
+
+    - name: Verify release approval
+      ansible.builtin.assert:
+        that:
+          - release_review_approved | bool
+        fail_msg: "Complete the release security review before deployment."
+
+    # =========================================
+    # TASK 02 - VALIDATE CREDENTIALS
+    # =========================================
+
+    - name: Validate application credentials
+      ansible.builtin.assert:
+        that:
+          - medipulse_db_user is match('^[a-zA-Z0-9_]+$')
+          - medipulse_db_name is match('^[a-zA-Z0-9_]+$')
+          - medipulse_db_password is match('^[a-fA-F0-9]{64}$')
+          - medipulse_session_secret is match('^[a-fA-F0-9]{96}$')
+      no_log: true
+
+    # =========================================
+    # TASK 03 - VERIFY DOCKER INSTALLATION
+    # =========================================
+
+    - name: Verify Docker installation
+      ansible.builtin.command:
+        cmd: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Verify Docker Compose installation
+      ansible.builtin.command:
+        cmd: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Display Docker versions
+      ansible.builtin.debug:
+        msg:
+          - "{{ docker_version.stdout }}"
+          - "{{ compose_version.stdout }}"
+
+    # =========================================
+    # TASK 04 - START DOCKER SERVICE
+    # =========================================
+
+    - name: Ensure Docker service is running
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    # =========================================
+    # TASK 05 - CREATE DEPLOYMENT DIRECTORY
+    # =========================================
+
+    - name: Create MediPulse deployment directory
+      ansible.builtin.file:
+        path: "{{ medipulse_directory }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    # =========================================
+    # TASK 06 - COPY DOCKER COMPOSE FILE
+    # =========================================
+
+    - name: Copy Azure Docker Compose configuration
+      ansible.builtin.copy:
+        src: ../files/compose.azure.yaml
+        dest: "{{ medipulse_directory }}/compose.yaml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # =========================================
+    # TASK 07 - GENERATE ENVIRONMENT FILE
+    # =========================================
+
+    - name: Generate secure MediPulse environment file
+      ansible.builtin.template:
+        src: ../templates/medipulse.env.j2
+        dest: "{{ medipulse_directory }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      diff: false
+
+    # =========================================
+    # TASK 08 - VALIDATE COMPOSE CONFIGURATION
+    # =========================================
+
+    - name: Validate Docker Compose configuration
+      ansible.builtin.command:
+        cmd: docker compose config --quiet
+        chdir: "{{ medipulse_directory }}"
+      changed_when: false
+      no_log: true
+
+    # =========================================
+    # TASK 09 - PULL DOCKER IMAGES
+    # =========================================
+
+    - name: Pull MediPulse Docker images
+      ansible.builtin.command:
+        cmd: docker compose pull
+        chdir: "{{ medipulse_directory }}"
+      register: image_pull
+      no_log: true
+      changed_when: >
+        'Downloaded newer image' in
+        (image_pull.stdout + image_pull.stderr)
+
+    # =========================================
+    # TASK 10 - START APPLICATION
+    # =========================================
+
+    - name: Start MediPulse application
+      ansible.builtin.command:
+        cmd: docker compose up -d --wait --wait-timeout 240
+        chdir: "{{ medipulse_directory }}"
+      no_log: true
+
+    # =========================================
+    # TASK 11 - VERIFY CONTAINER STATUS
+    # =========================================
+
+    - name: Verify MediPulse containers
+      ansible.builtin.command:
+        cmd: docker compose ps
+        chdir: "{{ medipulse_directory }}"
+      register: container_status
+      changed_when: false
+
+    - name: Display container status
+      ansible.builtin.debug:
+        var: container_status.stdout_lines
+
+    # =========================================
+    # TASK 12 - VERIFY DATABASE MIGRATIONS
+    # =========================================
+
+    - name: Verify Prisma migration status
+      ansible.builtin.command:
+        cmd: docker compose exec -T backend npx prisma migrate status
+        chdir: "{{ medipulse_directory }}"
+      changed_when: false
+      no_log: true
+
+    # =========================================
+    # TASK 13 - VERIFY FRONTEND
+    # =========================================
+
+    - name: Verify frontend HTTP response
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080
+        status_code: 200
+      register: frontend_response
+      retries: 10
+      delay: 5
+      until: frontend_response.status | default(0) == 200
+
+    # =========================================
+    # TASK 14 - DEPLOYMENT SUMMARY
+    # =========================================
+
+    - name: Display deployment summary
+      ansible.builtin.debug:
+        msg:
+          - "MediPulse deployment completed successfully."
+          - "Image tag: {{ medipulse_image_tag }}"
+          - "PostgreSQL migration status verified."
+          - "Frontend HTTP response verified."
+          - "Application is ready for SSH tunnel testing."

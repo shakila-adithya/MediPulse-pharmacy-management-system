@@ -1,0 +1,108 @@
+name: medipulse
+
+services:
+
+  # =====================================
+  # POSTGRESQL DATABASE
+  # =====================================
+
+  db:
+    image: postgres:16
+    container_name: medipulse-postgres
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 10s
+
+    restart: unless-stopped
+
+    networks:
+      - medipulse-network
+
+  # =====================================
+  # BACKEND APPLICATION
+  # =====================================
+
+  backend:
+    image: mahaweli/medipulse-backend:${IMAGE_TAG:?Required}
+    container_name: medipulse-backend
+
+    environment:
+      NODE_ENV: development
+      PORT: "4000"
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?Required}
+      SESSION_SECRET: ${SESSION_SECRET:?Required}
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public"
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    command:
+      - sh
+      - -c
+      - npx prisma migrate deploy && exec npm start
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const s=require('net').connect(4000,'127.0.0.1');s.on('connect',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),3000)"
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+    restart: unless-stopped
+
+    networks:
+      - medipulse-network
+
+  # =====================================
+  # FRONTEND APPLICATION
+  # =====================================
+
+  frontend:
+    image: mahaweli/medipulse-frontend:${IMAGE_TAG:?Required}
+    container_name: medipulse-frontend
+
+    ports:
+      - "0.0.0.0:8080:80"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    networks:
+      - medipulse-network
+
+# =====================================
+# PERSISTENT DATABASE STORAGE
+# =====================================
+
+volumes:
+  postgres_data:
+
+# =====================================
+# DOCKER NETWORK
+# =====================================
+
+networks:
+  medipulse-network:
+    driver: bridge

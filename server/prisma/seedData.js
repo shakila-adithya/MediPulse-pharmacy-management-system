@@ -1,15 +1,89 @@
-// Mock medicine catalog. In production this is served by GET /api/v1/medicines
-export const categories = [
-  "Pain Relief",
-  "Antibiotics",
-  "Antihistamine",
-  "Vitamins & Supplements",
-  "Digestive Health",
-  "Cardiac Care",
-  "Diabetes Care",
-  "Respiratory",
-  "Skin Care",
-  "Cold & Flu",
+// Demo catalogue, moved here from the former client-side mock data.
+export const pharmacies = [
+  {
+    id: "phm-001",
+    name: "HealthPlus Pharmacy",
+    city: "Colombo",
+    address: "142 Galle Road, Colombo 03",
+    phone: "+94 11 234 5678",
+    email: "contact@healthplus.medipulse.demo",
+    rating: 4.6,
+    reviewCount: 218,
+    openTime: "08:00",
+    closeTime: "22:00",
+    lat: 6.9147,
+    lng: 79.8489,
+  },
+  {
+    id: "phm-002",
+    name: "CarePoint Pharmacy",
+    city: "Colombo",
+    address: "56 Duplication Road, Colombo 04",
+    phone: "+94 11 234 9981",
+    email: "hello@carepoint.medipulse.demo",
+    rating: 4.4,
+    reviewCount: 156,
+    openTime: "07:30",
+    closeTime: "21:00",
+    lat: 6.8905,
+    lng: 79.8567,
+  },
+  {
+    id: "phm-003",
+    name: "MedTrust Pharmacy",
+    city: "Negombo",
+    address: "23 Lewis Place, Negombo",
+    phone: "+94 31 222 4455",
+    email: "info@medtrust.medipulse.demo",
+    rating: 4.2,
+    reviewCount: 94,
+    openTime: "08:00",
+    closeTime: "20:00",
+    lat: 7.2083,
+    lng: 79.8358,
+  },
+  {
+    id: "phm-004",
+    name: "Wellness Corner Pharmacy",
+    city: "Kandy",
+    address: "78 Peradeniya Road, Kandy",
+    phone: "+94 81 222 3344",
+    email: "support@wellnesscorner.medipulse.demo",
+    rating: 4.7,
+    reviewCount: 302,
+    openTime: "00:00",
+    closeTime: "23:59",
+    lat: 7.2906,
+    lng: 80.6337,
+  },
+  {
+    id: "phm-005",
+    name: "City Care Pharmacy",
+    city: "Colombo",
+    address: "10 Union Place, Colombo 02",
+    phone: "+94 11 244 7712",
+    email: "care@citycare.medipulse.demo",
+    rating: 4.0,
+    reviewCount: 61,
+    openTime: "08:30",
+    closeTime: "19:30",
+    lat: 6.9214,
+    lng: 79.8523,
+  },
+  {
+    id: "phm-006",
+    name: "PrimeCare Pharmacy",
+    city: "Negombo",
+    address: "5 Custom House Road, Negombo",
+    phone: "+94 31 223 9012",
+    email: "primecare@medipulse.demo",
+    rating: 4.5,
+    reviewCount: 178,
+    openTime: "07:00",
+    closeTime: "22:30",
+    lat: 7.2091,
+    lng: 79.8384,
+  },
 ];
 
 export const medicines = [
@@ -223,4 +297,49 @@ export const medicines = [
   },
 ];
 
-export const getMedicineById = (id) => medicines.find((m) => m.id === id);
+const basePrices = {
+  "med-001": 150,
+  "med-002": 620,
+  "med-003": 210,
+  "med-004": 180,
+  "med-005": 890,
+  "med-006": 540,
+  "med-007": 730,
+  "med-008": 410,
+  "med-009": 1450,
+  "med-010": 320,
+  "med-011": 195,
+  "med-012": 980,
+  "med-013": 260,
+  "med-014": 1150,
+  "med-015": 240,
+  "med-016": 860,
+};
+
+// Deterministic pseudo-random numbers, so every seed run gives the same stock.
+function seededRandom(seed) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+export function buildInventory(now = new Date()) {
+  const items = [];
+  pharmacies.forEach((pharmacy, pIdx) => {
+    medicines.forEach((medicine, mIdx) => {
+      const seed = pIdx * 97 + mIdx * 13 + 7;
+      if (seededRandom(seed) < 0.22) return; // about 78% are stocked
+
+      const stockSeed = seededRandom(seed * 2.1);
+      let stock = Math.floor(stockSeed * 120);
+      if (stockSeed < 0.08) stock = 0;
+      else if (stockSeed < 0.2) stock = Math.floor(stockSeed * 20) + 1;
+
+      const price = Math.round(basePrices[medicine.id] * (0.85 + seededRandom(seed * 3.3) * 0.3));
+      const daysToExpiry = Math.floor(seededRandom(seed * 4.4) * 400) - 20; // a few are already expired
+      const expiryDate = new Date(now.getTime() + daysToExpiry * 86400000);
+
+      items.push({ pharmacyId: pharmacy.id, medicineId: medicine.id, stock, threshold: 10, price, expiryDate });
+    });
+  });
+  return items;
+}
